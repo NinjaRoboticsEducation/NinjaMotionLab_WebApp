@@ -1,0 +1,23 @@
+# Python environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend build intermediates (NOTE: frontend/dist/ IS tracked for portable zero-Node runtime!)
+frontend/node_modules/
+frontend/.vite/
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.nml_*.zip.tmp
+.nml_state/

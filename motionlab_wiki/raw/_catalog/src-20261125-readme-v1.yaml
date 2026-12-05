@@ -1,0 +1,16 @@
+id: src-20261125-readme-v1
+path: raw/articles/readme-v1.md
+media_type: text/markdown
+kind: text
+title: Readme V1
+added_at: '2026-11-25T05:14:22Z'
+content_hash: sha256:080fb7628357af9b011ba25ec0994b3deb45754ece962f634775e92153693d76
+state: ingested
+original_uri: urn:llmwiki:source:src-20261125-readme-v1
+source_version: null
+retrieved_at: null
+normalized_at: '2026-11-25T05:14:22Z'
+normalizer: llmwiki-text/0.2
+error: null
+ingested_at: '2026-11-25T05:18:48Z'
+last_plan: semantic-review-all-pages

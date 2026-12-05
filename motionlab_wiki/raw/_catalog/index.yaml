@@ -1,0 +1,28 @@
+version: 2
+generated_at: '2026-11-25T05:18:49Z'
+sources:
+- id: src-20261125-audit-report-261125-v1
+  title: Audit Report 261125 V1
+  path: raw/notes/audit-report-261125-v1.md
+  kind: text
+  state: ingested
+- id: src-20261125-development-guide-v1
+  title: Development Guide V1
+  path: raw/articles/development-guide-v1.md
+  kind: text
+  state: ingested
+- id: src-20261125-implementation-plan-261124-v1
+  title: Implementation Plan 261124 V1
+  path: raw/notes/implementation-plan-261124-v1.md
+  kind: text
+  state: ingested
+- id: src-20261125-prd-261124-v1
+  title: Prd 261124 V1
+  path: raw/notes/prd-261124-v1.md
+  kind: text
+  state: ingested
+- id: src-20261125-readme-v1
+  title: Readme V1
+  path: raw/articles/readme-v1.md
+  kind: text
+  state: ingested

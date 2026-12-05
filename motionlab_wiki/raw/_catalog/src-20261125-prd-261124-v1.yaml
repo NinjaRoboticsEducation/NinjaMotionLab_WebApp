@@ -1,0 +1,16 @@
+id: src-20261125-prd-261124-v1
+path: raw/notes/prd-261124-v1.md
+media_type: text/markdown
+kind: text
+title: Prd 261124 V1
+added_at: '2026-11-25T05:12:17Z'
+content_hash: sha256:89d5645a040540b17bfce5ed5bce787722e97f9fac1a9d22b3a9e6e7fa90a565
+state: ingested
+original_uri: urn:llmwiki:source:src-20261125-prd-261124-v1
+source_version: null
+retrieved_at: null
+normalized_at: '2026-11-25T05:12:26Z'
+normalizer: llmwiki-text/0.2
+error: null
+ingested_at: '2026-11-25T05:18:48Z'
+last_plan: semantic-review-all-pages

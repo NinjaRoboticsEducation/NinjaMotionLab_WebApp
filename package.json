@@ -1,0 +1,31 @@
+{
+  "name": "ninja-motion-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "VITE_DEV=1 tsx server.ts",
+    "start": "node server.ts",
+    "build": "./frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json && ./frontend/node_modules/.bin/vite build frontend --config frontend/vite.config.ts",
+    "lint": "./frontend/node_modules/.bin/eslint --config frontend/eslint.config.js frontend/src",
+    "typecheck": "./frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.json",
+    "test": "./frontend/node_modules/.bin/vitest run --root frontend --config vite.config.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "jszip": "^3.10.1",
+    "multer": "^2.0.2",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.19.4",
+    "vite": "^7.1.5"
+  }
+}

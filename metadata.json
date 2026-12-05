@@ -1,0 +1,5 @@
+{
+  "name": "Ninja Motion Lab",
+  "description": "Build, simulate, and test NinjaRobotPi0 robot assemblies and movements in 3D.",
+  "requestFramePermissions": []
+}
