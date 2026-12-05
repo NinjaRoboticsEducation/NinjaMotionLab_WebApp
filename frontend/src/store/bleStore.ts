@@ -25,7 +25,8 @@ interface BleState {
   refreshStaged: () => Promise<void>;
   approveStaged: (itemId: string) => Promise<void>;
   rejectStaged: (itemId: string) => Promise<void>;
-  scan: () => Promise<void>;
+  scan: (demoMode?: boolean) => Promise<void>;
+  clearDemoDevices: () => void;
   setDeviceId: (id: string) => void;
   connect: () => Promise<void>;
   disconnect: () => Promise<void>;
@@ -111,11 +112,11 @@ export const useBleStore = create<BleState>((set, get) => {
       }
     },
 
-    scan: async () => {
+    scan: async (demoMode = false) => {
       set({ scanning: true });
       note('Scanning for NinjaRobot devices…');
       try {
-        const found = scanDevices(await api.bleScan());
+        const found = scanDevices(await api.bleScan(demoMode));
         const devices = found.some((d) => d.id === MOCK_DEVICE.id) ? found : [MOCK_DEVICE, ...found];
         set({ devices });
         note(`Found ${devices.length - 1} Bluetooth device(s) plus the offline rehearsal device.`);
@@ -125,6 +126,12 @@ export const useBleStore = create<BleState>((set, get) => {
         set({ scanning: false });
       }
     },
+
+    clearDemoDevices: () =>
+      set((s) => ({
+        devices: s.devices.filter((d) => d.id !== 'demo-ninja-spider'),
+        deviceId: s.deviceId === 'demo-ninja-spider' ? MOCK_DEVICE.id : s.deviceId,
+      })),
 
     setDeviceId: (deviceId) => set({ deviceId }),
 

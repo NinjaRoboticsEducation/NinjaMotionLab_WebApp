@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { isExecuting, useBleStore } from '../../store/bleStore';
 import { useLabStore } from '../../store/labStore';
+import { useTutorialStore } from '../../store/tutorialStore';
 import { useUiStore } from '../../store/uiStore';
 import { CancelIcon, PauseIcon, PlayIcon, ResetIcon, StepIcon } from '../ui/icons';
 import { LogBox, Section } from '../ui/primitives';
@@ -37,6 +39,17 @@ export function RightPanel() {
   const setLeftPanel = useUiStore((s) => s.setLeftPanel);
   const toast = useUiStore((s) => s.toast);
 
+  const tutorialVisible = useTutorialStore((s) => s.visible);
+  const tutorialTrack = useTutorialStore((s) => s.track);
+  const markMvPreviewPlayed = useTutorialStore((s) => s.markMvPreviewPlayed);
+  const markMvPhysicsPlayed = useTutorialStore((s) => s.markMvPhysicsPlayed);
+  const markPtReviewed = useTutorialStore((s) => s.markPtReviewed);
+  const markPtStopDone = useTutorialStore((s) => s.markPtStopDone);
+  const markPtChatSent = useTutorialStore((s) => s.markPtChatSent);
+  const markPtDisconnected = useTutorialStore((s) => s.markPtDisconnected);
+  const { activeTarget } = useTutorialGuidance();
+  const demoBleMode = tutorialVisible && tutorialTrack === 'physical_test';
+
   const [chatText, setChatText] = useState('');
   const devSelId = useId();
 
@@ -58,6 +71,7 @@ export function RightPanel() {
 
   const reviewPassingRun = () => {
     setLeftPanel('movements');
+    markPtReviewed();
     const ev = snapshot?.evidence;
     const passed = ev?.simulation_passed === true && !snapshot?.fell_over;
     const failed =
@@ -83,11 +97,18 @@ export function RightPanel() {
     }
   };
 
+  const onPlaySim = async () => {
+    await control('play');
+    if (simMode === 'pose_preview') markMvPreviewPlayed();
+    else markMvPhysicsPlayed();
+  };
+
   const submitChat = (e: FormEvent) => {
     e.preventDefault();
     const text = chatText.trim();
     if (!text) return;
     setChatText('');
+    markPtChatSent();
     void sendChat(text);
   };
 
@@ -97,6 +118,7 @@ export function RightPanel() {
         <div className="nml-segmented" role="group" aria-label="Simulation mode">
           <button
             type="button"
+            className={activeTarget === 'sim-mode-pose' ? 'is-tutorial-target' : undefined}
             aria-pressed={simMode === 'pose_preview'}
             onClick={() => setSimMode('pose_preview')}
           >
@@ -104,6 +126,7 @@ export function RightPanel() {
           </button>
           <button
             type="button"
+            className={activeTarget === 'sim-mode-physics' ? 'is-tutorial-target' : undefined}
             aria-pressed={simMode === 'physics_run'}
             onClick={() => setSimMode('physics_run')}
           >
@@ -120,8 +143,8 @@ export function RightPanel() {
         <div className="transport" role="toolbar" aria-label="Simulation transport">
           <button
             type="button"
-            className="nml-icon-btn"
-            onClick={() => void control('play')}
+            className={`nml-icon-btn${activeTarget === 'sim-play' ? ' is-tutorial-target' : ''}`}
+            onClick={() => void onPlaySim()}
             aria-label="Play"
             title="Play (Space)"
           >
@@ -183,7 +206,7 @@ export function RightPanel() {
           <select
             id={devSelId}
             aria-label="Bluetooth or rehearsal device"
-            className="nml-select"
+            className={`nml-select${activeTarget === 'pt-device' ? ' is-tutorial-target' : ''}`}
             style={{ flex: 1 }}
             value={deviceId}
             onChange={(e) => setDeviceId(e.target.value)}
@@ -195,13 +218,23 @@ export function RightPanel() {
               </option>
             ))}
           </select>
-          <button type="button" className="nml-btn nml-btn--gray nml-btn--sm" onClick={() => void scan()} disabled={scanning}>
+          <button
+            type="button"
+            className={`nml-btn nml-btn--gray nml-btn--sm${activeTarget === 'pt-scan' ? ' is-tutorial-target' : ''}`}
+            onClick={() => void scan(demoBleMode)}
+            disabled={scanning}
+          >
             {scanning ? 'Scanning…' : 'Scan BLE'}
           </button>
         </div>
 
         {!connected && (
-          <button type="button" className="nml-btn nml-btn--block" onClick={() => void connect()} disabled={busy}>
+          <button
+            type="button"
+            className={`nml-btn nml-btn--block${activeTarget === 'pt-connect' ? ' is-tutorial-target' : ''}`}
+            onClick={() => void connect()}
+            disabled={busy}
+          >
             {busy ? 'Connecting…' : 'Connect'}
           </button>
         )}
@@ -259,13 +292,17 @@ export function RightPanel() {
           </div>
         ))}
 
-        <button type="button" className="nml-btn nml-btn--block" onClick={reviewPassingRun}>
+        <button
+          type="button"
+          className={`nml-btn nml-btn--block${activeTarget === 'pt-review-run' ? ' is-tutorial-target' : ''}`}
+          onClick={reviewPassingRun}
+        >
           Review Passing Run
         </button>
 
         <button
           type="button"
-          className={`nml-btn nml-btn--block${connected && !pinIncompatible ? '' : ' nml-btn--gray'}`}
+          className={`nml-btn nml-btn--block${connected && !pinIncompatible ? '' : ' nml-btn--gray'}${activeTarget === 'pt-run-robot' ? ' is-tutorial-target' : ''}`}
           disabled={!connected || !!pinIncompatible || !movementId || busy || linkLost}
           onClick={() => openModal({ type: 'confirmRun' })}
         >
@@ -274,14 +311,17 @@ export function RightPanel() {
 
         <button
           type="button"
-          className={`nml-btn nml-btn--block ${executing || connected ? 'nml-btn--danger' : 'nml-btn--gray'}`}
-          onClick={() => void stop()}
+          className={`nml-btn nml-btn--block ${executing || connected ? 'nml-btn--danger' : 'nml-btn--gray'}${activeTarget === 'pt-stop' ? ' is-tutorial-target' : ''}`}
+          onClick={() => {
+            markPtStopDone();
+            void stop();
+          }}
           title="Immediate Stop (Esc)"
         >
           Stop
         </button>
 
-        <label className="nml-switch">
+        <label className={`nml-switch${activeTarget === 'pt-mirror' ? ' is-tutorial-target' : ''}`}>
           <input
             type="checkbox"
             checked={mirror}
@@ -294,7 +334,7 @@ export function RightPanel() {
         <div className="panel__row">
           <button
             type="button"
-            className="nml-btn nml-btn--gray nml-btn--sm"
+            className={`nml-btn nml-btn--gray nml-btn--sm${activeTarget === 'pt-save-action' ? ' is-tutorial-target' : ''}`}
             style={{ flex: 1 }}
             disabled={!connected || !movementId || busy}
             onClick={() => openModal({ type: 'saveAction' })}
@@ -303,16 +343,19 @@ export function RightPanel() {
           </button>
           <button
             type="button"
-            className="nml-btn nml-btn--sm"
+            className={`nml-btn nml-btn--sm${activeTarget === 'pt-disconnect' ? ' is-tutorial-target' : ''}`}
             style={{ flex: 1 }}
             disabled={!connected || busy}
-            onClick={() => void disconnect()}
+            onClick={() => {
+              markPtDisconnected();
+              void disconnect();
+            }}
           >
             Disconnect
           </button>
         </div>
 
-        <details className="chat">
+        <details className={`chat${activeTarget === 'pt-chat' ? ' is-tutorial-target' : ''}`} open={activeTarget === 'pt-chat' || undefined}>
           <summary>NinjaAgent Chat</summary>
           <div className="nml-sunken nml-scroll chat__log" role="log" aria-label="NinjaAgent chat transcript">
             {chat.length === 0 ? (

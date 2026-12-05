@@ -1,14 +1,18 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../api/client';
 import { BuildPanel } from '../components/build/BuildPanel';
 import { ServoModal } from '../components/build/ServoModal';
+import { Header } from '../components/layout/Header';
 import { KeyframeModal } from '../components/movements/KeyframeModal';
 import { MovementsPanel } from '../components/movements/MovementsPanel';
 import { RightPanel } from '../components/simulate/RightPanel';
 import { EvidenceBadges } from '../components/ui/primitives';
 import { MG90S_SHAFT_OFFSET_M } from '../lib/assembly';
 import { calibrationError, calibrationFieldErrors } from '../lib/calibration';
+import { rotateCameraOffset } from '../lib/camera';
 import { useAssemblyStore } from '../store/assemblyStore';
 import { useBleStore } from '../store/bleStore';
 import { useLabStore } from '../store/labStore';
@@ -541,5 +545,90 @@ describe('D01, D02, C20 — Evidence gating, MCP staging, and Link-Lost safety U
     expect(useLabStore.getState().simMode).toBe('pose_preview');
     await user.click(screen.getByRole('button', { name: 'Physics run' }));
     expect(useLabStore.getState().simMode).toBe('physics_run');
+  });
+});
+
+describe('Header & ViewCube updates', () => {
+  it('omits the top-left profile badge and updates the Project input when opening a robot profile or saving a new robot', async () => {
+    useUiStore.setState({ projectName: 'First Project' });
+    useLabStore.setState({
+      profileId: 'pi0_spider',
+      profiles: [
+        {
+          id: 'pi0_spider',
+          name: 'Pi0 Spider',
+          robot_type: 'spider',
+          version: '1.0.0',
+          joint_count: 8,
+          confidence_label: 'Estimated model',
+          joints: [],
+          builtin_movement_count: 0,
+          builtin_movements: [],
+        },
+        {
+          id: 'pi0_humanoid',
+          name: 'Pi0 Humanoid',
+          robot_type: 'humanoid',
+          version: '1.0.0',
+          joint_count: 8,
+          confidence_label: 'Estimated model',
+          joints: [],
+          builtin_movement_count: 0,
+          builtin_movements: [],
+        },
+      ],
+    });
+
+    const { container } = render(<Header />);
+    expect(container.querySelector('.header__profile')).toBeNull();
+    expect((screen.getByLabelText('Project name') as HTMLInputElement).value).toBe('First Project');
+
+    vi.spyOn(api, 'preset').mockResolvedValue({
+      profile: useLabStore.getState().profiles[1],
+      assembly: useAssemblyStore.getState().assembly,
+      movements: [],
+    });
+    vi.spyOn(api, 'simLoad').mockResolvedValue({
+      profile_id: 'pi0_humanoid',
+      movement_id: null,
+      mode: 'pose_preview',
+      state: 'idle',
+      sim_time_s: 0,
+      duration_s: 0,
+      wall_time_s: 0,
+      progress: 0,
+      base_pos_m: [0, 0, 0.09],
+      base_quat_wxyz: [1, 0, 0, 0],
+      tilt_rad: 0,
+      fell_over: false,
+      rmse_rad: 0,
+      max_error_rad: 0,
+      saturated_actuators: [],
+      joints: [],
+      bodies: {},
+      evidence: { contract_checked: true, simulation_tested: false, physically_validated: false, deployed: false },
+      logs: [],
+    });
+
+    await act(async () => {
+      await useLabStore.getState().selectProfile('pi0_humanoid');
+    });
+    expect((screen.getByLabelText('Project name') as HTMLInputElement).value).toBe('Pi0 Humanoid');
+  });
+
+  it('rotates ViewCube camera offset by 90 degrees counter-clockwise (rollL) and 90 degrees clockwise (rollR)', () => {
+    const start = new THREE.Vector3(0.32, -0.32, 0.2);
+
+    // 90° counter-clockwise view rotation (camera rotates -90° around +Z: (x, y) -> (y, -x))
+    const ccw = rotateCameraOffset(start, 'rollL');
+    expect(ccw.x).toBeCloseTo(-0.32, 5);
+    expect(ccw.y).toBeCloseTo(-0.32, 5);
+    expect(ccw.z).toBeCloseTo(0.2, 5);
+
+    // 90° clockwise view rotation (camera rotates +90° around +Z: (x, y) -> (-y, x))
+    const cw = rotateCameraOffset(start, 'rollR');
+    expect(cw.x).toBeCloseTo(0.32, 5);
+    expect(cw.y).toBeCloseTo(0.32, 5);
+    expect(cw.z).toBeCloseTo(0.2, 5);
   });
 });

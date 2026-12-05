@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import type { Cal180, Cal360, ServoModel } from '../../api/types';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { DEFAULT_CAL_180, DEFAULT_CAL_360, assignedGpios, uniqueJointName } from '../../lib/assembly';
 import { useAssemblyStore } from '../../store/assemblyStore';
 import { useLabStore } from '../../store/labStore';
@@ -35,6 +36,8 @@ export function ServoModal({ model: initialModel, onClose }: { model: ServoModel
   const allowlist = useLabStore((s) => s.gpioAllowlist);
   const used = useMemo(() => assignedGpios(assembly), [assembly]);
   const firstFree = allowlist.find((g) => !used.has(g.gpio))?.gpio ?? null;
+  const { guidance } = useTutorialGuidance();
+  const guide = guidance.servo && !used.has(guidance.servo.gpio) ? guidance.servo : null;
 
   const [model, setModel] = useState<ServoModel>(initialModel);
   const [gpio, setGpio] = useState<number | null>(firstFree);
@@ -56,6 +59,16 @@ export function ServoModal({ model: initialModel, onClose }: { model: ServoModel
   const fields = model === 'mg90s_180' ? FIELDS_180 : FIELDS_360;
   const cal = model === 'mg90s_180' ? cal180 : cal360;
   const setCal = model === 'mg90s_180' ? setCal180 : setCal360;
+
+  const fillTutorialSpecs = () => {
+    if (!guide) return;
+    setModel(guide.model);
+    setGpio(guide.gpio);
+    setJoint(guide.jointName);
+    setSign(guide.sign);
+    setError(null);
+    setFieldErrors({});
+  };
 
   const submit = () => {
     setError(null);
@@ -101,6 +114,19 @@ export function ServoModal({ model: initialModel, onClose }: { model: ServoModel
       size="wide"
       describedBy={error ? errId : undefined}
     >
+      {guide && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>Tutorial: {guide.label}</strong>
+            <span>
+              {guide.jointName} · GPIO {guide.gpio} · MG90S 180° · sign +{guide.sign}
+            </span>
+          </div>
+          <button type="button" className="nml-btn nml-btn--sm" onClick={fillTutorialSpecs}>
+            Fill Specs
+          </button>
+        </div>
+      )}
       <fieldset>
         <legend>Servo model</legend>
         <div className="nml-segmented" role="group" aria-label="Servo model">

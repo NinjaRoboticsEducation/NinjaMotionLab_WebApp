@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef, type CSSProperties } fr
 import * as THREE from 'three';
 import { Canvas, useThree } from '@react-three/fiber';
 import { GizmoHelper, GizmoViewcube, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
+import { rotateCameraOffset, type CameraDir } from '../../lib/camera';
 import { useAssemblyStore } from '../../store/assemblyStore';
 import { useLabStore } from '../../store/labStore';
 import { useUiStore } from '../../store/uiStore';
@@ -11,7 +12,7 @@ import { RobotScene, StudioFloor } from './RobotScene';
 // MuJoCo uses Z-up; align Three.js default up vector once at module load.
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
-type CameraCmd = { dir: 'left' | 'right' | 'up' | 'down' | 'rollL' | 'rollR' | 'home'; seq: number } | null;
+type CameraCmd = { dir: CameraDir; seq: number } | null;
 
 function CameraRig({ cmd }: { cmd: CameraCmd }) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
@@ -20,9 +21,6 @@ function CameraRig({ cmd }: { cmd: CameraCmd }) {
   useEffect(() => {
     if (!cmd || !controlsRef.current) return;
     const ctrl = controlsRef.current;
-    const offset = camera.position.clone().sub(ctrl.target);
-    const sph = new THREE.Spherical().setFromVector3(new THREE.Vector3(offset.x, offset.z, offset.y));
-    const step = Math.PI / 6;
 
     if (cmd.dir === 'home') {
       camera.position.set(0.32, -0.32, 0.24);
@@ -31,13 +29,9 @@ function CameraRig({ cmd }: { cmd: CameraCmd }) {
       return;
     }
 
-    if (cmd.dir === 'left' || cmd.dir === 'rollL') sph.theta -= step;
-    if (cmd.dir === 'right' || cmd.dir === 'rollR') sph.theta += step;
-    if (cmd.dir === 'up') sph.phi = Math.max(0.15, sph.phi - step);
-    if (cmd.dir === 'down') sph.phi = Math.min(Math.PI - 0.15, sph.phi + step);
-
-    const next = new THREE.Vector3().setFromSpherical(sph);
-    camera.position.set(ctrl.target.x + next.x, ctrl.target.y + next.z, ctrl.target.z + next.y);
+    const offset = camera.position.clone().sub(ctrl.target);
+    const nextOffset = rotateCameraOffset(offset, cmd.dir);
+    camera.position.copy(ctrl.target).add(nextOffset);
     ctrl.update();
   }, [cmd, camera]);
 
@@ -64,11 +58,11 @@ export function Viewport() {
     setCmd((prev) => ({ dir, seq: (prev?.seq ?? 0) + 1 }));
   };
 
-  const isSimIdle = !snapshot?.state || snapshot.state === 'idle';
+  const isSimIdle = !snapshot?.state || (snapshot.state !== 'running' && snapshot.state !== 'paused');
   const editable = leftPanel === 'build' && isSimIdle;
   const activeAssembly = editable
     ? builderAssembly
-    : profileId === 'custom_assembly'
+    : profileId === 'custom_assembly' || profileId === 'demo_pi0_spider'
       ? builderAssembly
       : (presetAssembly ?? builderAssembly);
   const rightOffset = rightOpen ? 327 : 0;
@@ -133,10 +127,22 @@ export function Viewport() {
         <button type="button" className="viewcube__right" onClick={() => nudge('right')} aria-label="Orbit camera right">
           <ArrowTri dir="right" />
         </button>
-        <button type="button" className="viewcube__orbit-l" onClick={() => nudge('rollL')} aria-label="Rotate view counter-clockwise">
+        <button
+          type="button"
+          className="viewcube__orbit-l"
+          onClick={() => nudge('rollL')}
+          aria-label="Rotate view 90 degrees counter-clockwise"
+          title="Rotate 90° counter-clockwise"
+        >
           <OrbitArrow />
         </button>
-        <button type="button" className="viewcube__orbit-r" onClick={() => nudge('rollR')} aria-label="Rotate view clockwise">
+        <button
+          type="button"
+          className="viewcube__orbit-r"
+          onClick={() => nudge('rollR')}
+          aria-label="Rotate view 90 degrees clockwise"
+          title="Rotate 90° clockwise"
+        >
           <OrbitArrow flip />
         </button>
         <button type="button" className="viewcube__home" onClick={() => nudge('home')} aria-label="Reset camera view" title="Reset view">

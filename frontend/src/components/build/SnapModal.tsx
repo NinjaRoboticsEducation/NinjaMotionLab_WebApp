@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from 'react';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { allParts, findPart, partLabel, siteNames, subtreeIds } from '../../lib/assembly';
 import { useAssemblyStore } from '../../store/assemblyStore';
 import { Modal } from '../ui/Modal';
@@ -10,12 +11,18 @@ export function SnapModal({ onClose }: { onClose: () => void }) {
   const assembly = useAssemblyStore((s) => s.assembly);
   const selectedId = useAssemblyStore((s) => s.selectedId);
   const snapTo = useAssemblyStore((s) => s.snapTo);
+  const { guidance } = useTutorialGuidance();
   const child = findPart(assembly, selectedId);
   const candidates = useMemo(() => {
     if (!child) return [];
     const blocked = subtreeIds(assembly, child.id);
     return allParts(assembly).filter((p) => !blocked.has(p.id));
   }, [assembly, child]);
+
+  const guide =
+    guidance.snap && child && guidance.snap.childId === child.id && candidates.some((c) => c.id === guidance.snap?.parentId)
+      ? guidance.snap
+      : null;
 
   const [parentId, setParentId] = useState(child?.parent_id ?? candidates[0]?.id ?? '');
   const parent = findPart(assembly, parentId);
@@ -44,6 +51,26 @@ export function SnapModal({ onClose }: { onClose: () => void }) {
         <p>Add another part to snap “{child.id}” onto.</p>
       ) : (
         <>
+          {guide && (
+            <div className="tutorial-helper">
+              <div className="tutorial-helper__text">
+                <strong>Tutorial: {guide.label}</strong>
+                <span>
+                  {guide.parentId} → {prettySite(guide.parentId, guide.site)}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="nml-btn nml-btn--sm"
+                onClick={() => {
+                  setParentId(guide.parentId);
+                  setSite(guide.site);
+                }}
+              >
+                Select Site
+              </button>
+            </div>
+          )}
           <p className="nml-modal__hint">
             Attach <strong>{partLabel(child)}</strong> to a mount site. It moves with its parent from now on.
           </p>

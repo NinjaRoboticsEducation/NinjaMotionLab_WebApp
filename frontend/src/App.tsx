@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { api, errorMessage } from './api/client';
 import { BuildPanel } from './components/build/BuildPanel';
 import { PrimitiveModal } from './components/build/PrimitiveModal';
@@ -11,9 +12,11 @@ import { MovementsPanel } from './components/movements/MovementsPanel';
 import { OpenMovementModal } from './components/movements/OpenMovementModal';
 import { ConfirmRunModal, SaveActionModal } from './components/simulate/BleModals';
 import { RightPanel } from './components/simulate/RightPanel';
+import { SpiderTutorialDeck } from './components/tutorial/SpiderTutorialDeck';
 import { Modal } from './components/ui/Modal';
 import { EdgeTab } from './components/ui/primitives';
 import { Viewport } from './components/viewport/Viewport';
+import { useTutorialGuidance } from './hooks/useActiveTutorialTarget';
 import { useShortcuts } from './hooks/useShortcuts';
 import { useSimSocket } from './hooks/useSimSocket';
 import { useAssemblyStore } from './store/assemblyStore';
@@ -33,15 +36,21 @@ export function App() {
   const setProjectName = useUiStore((s) => s.setProjectName);
   const toast = useUiStore((s) => s.toast);
   const resetAssembly = useAssemblyStore((s) => s.reset);
+  const { activeTarget } = useTutorialGuidance();
 
   const leftOpen = leftPanel !== null;
+  const workspaceStyle = {
+    '--left-offset': leftOpen ? 'var(--nml-drawer-w)' : '0px',
+    '--right-offset': rightOpen ? 'var(--nml-drawer-w)' : '0px',
+  } as CSSProperties;
 
   return (
     <div className="app">
       <Header />
 
-      <main className="workspace">
+      <main className="workspace" style={workspaceStyle}>
         <Viewport />
+        <SpiderTutorialDeck />
 
         {/* Left collapsible drawer: Build (Assembly) & Movements */}
         <aside className="drawer drawer--left" data-open={leftOpen} aria-label="Builder and Movements">
@@ -57,6 +66,7 @@ export function App() {
               label="Build"
               expanded={leftPanel === 'build'}
               controls="nml-left-build"
+              highlight={activeTarget === 'build-tab'}
               onClick={() => toggleLeft('build')}
             />
             <EdgeTab
@@ -64,6 +74,7 @@ export function App() {
               label="Movements"
               expanded={leftPanel === 'movements'}
               controls="nml-left-movements"
+              highlight={activeTarget === 'movements-tab'}
               onClick={() => toggleLeft('movements')}
             />
           </div>
@@ -80,6 +91,7 @@ export function App() {
               label="Physical Test"
               expanded={rightOpen}
               controls="nml-right-panel"
+              highlight={activeTarget === 'right-tab'}
               onClick={toggleRight}
             />
           </div>
@@ -110,7 +122,7 @@ export function App() {
               useLabStore.getState().setSnapshot(res.status);
               await useLabStore
                 .getState()
-                .selectProfile(res.status.profile_id || 'pi0_spider', res.status.movement_id);
+                .selectProfile(res.status.profile_id || 'pi0_spider', res.status.movement_id, { syncProjectName: false });
               toast('Started a new project.', 'info');
             } catch (e) {
               resetAssembly();

@@ -34,7 +34,7 @@ interface LabState {
   busy: boolean;
 
   loadPresets: () => Promise<void>;
-  selectProfile: (id: string, preferredMovementId?: string | null) => Promise<void>;
+  selectProfile: (id: string, preferredMovementId?: string | null, opts?: { syncProjectName?: boolean }) => Promise<void>;
   selectMovement: (id: string | null) => void;
   openMovement: (id: string) => Promise<boolean>;
   setMovement: (m: Movement | null) => void;
@@ -46,6 +46,7 @@ interface LabState {
   setWsConnected: (c: boolean) => void;
   log: (line: string) => void;
   registerCustomProfile: (p: ProfileSummary) => void;
+  removeProfile: (id: string) => void;
 }
 
 const fail = (e: unknown) => useUiStore.getState().toast(errorMessage(e), 'error');
@@ -72,20 +73,29 @@ export const useLabStore = create<LabState>((set, get) => ({
       const r = await api.presets();
       set({ profiles: r.profiles, gpioAllowlist: r.servo_gpio_allowlist?.length ? r.servo_gpio_allowlist : PI0_SERVO_GPIOS });
       const first = r.profiles.find((p) => p.id === get().profileId) ?? r.profiles[0];
-      if (first) await get().selectProfile(first.id);
+      if (first) await get().selectProfile(first.id, undefined, { syncProjectName: false });
     } catch (e) {
       get().log(`Presets unavailable — ${errorMessage(e)}`);
     }
   },
 
-  selectProfile: async (id, preferredMovementId) => {
+  selectProfile: async (id, preferredMovementId, opts) => {
+    const syncProjectName = opts?.syncProjectName ?? true;
     set({ profileId: id, movementId: null, movement: null });
     const summary = get().profiles.find((p) => p.id === id);
-    if (summary) set({ movements: summary.builtin_movements });
+    if (summary) {
+      set({ movements: summary.builtin_movements });
+      if (syncProjectName && summary.name) {
+        useUiStore.getState().setProjectName(summary.name);
+      }
+    }
     try {
-      if (id !== 'custom_assembly') {
+      if (id !== 'custom_assembly' && id !== 'demo_pi0_spider') {
         const d = await api.preset(id);
         set({ presetAssembly: d.assembly, movements: d.movements });
+        if (syncProjectName && d.profile?.name) {
+          useUiStore.getState().setProjectName(d.profile.name);
+        }
       } else {
         set({ presetAssembly: null });
         const r = await api.movements(id);
@@ -199,5 +209,10 @@ export const useLabStore = create<LabState>((set, get) => ({
   registerCustomProfile: (p) =>
     set((s) => ({
       profiles: s.profiles.some((x) => x.id === p.id) ? s.profiles.map((x) => (x.id === p.id ? p : x)) : [...s.profiles, p],
+    })),
+
+  removeProfile: (id) =>
+    set((s) => ({
+      profiles: s.profiles.filter((x) => x.id !== id),
     })),
 }));

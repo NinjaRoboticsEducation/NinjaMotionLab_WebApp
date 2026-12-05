@@ -1,7 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId } from 'react';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
+import { DEMO_PROFILE_ID } from '../../lib/spiderTutorial';
 import { radToDeg, signed } from '../../lib/units';
 import { useBleStore } from '../../store/bleStore';
 import { useLabStore } from '../../store/labStore';
+import { useTutorialStore } from '../../store/tutorialStore';
 import { useUiStore } from '../../store/uiStore';
 import { EvidenceBadges, FolderTabs } from '../ui/primitives';
 
@@ -17,30 +20,56 @@ export function MovementsPanel() {
   const previewTargets = useLabStore((s) => s.previewTargets);
   const preview = useLabStore((s) => s.preview);
   const sendMirror = useBleStore((s) => s.sendMirror);
+  const bleMirror = useBleStore((s) => s.mirror);
   const openModal = useUiStore((s) => s.openModal);
+  const leftPanel = useUiStore((s) => s.leftPanel);
+  const projectName = useUiStore((s) => s.projectName);
+  const setProjectName = useUiStore((s) => s.setProjectName);
 
-  const [diagTab, setDiagTab] = useState<'pose' | 'result'>('result');
+  const tutorialVisible = useTutorialStore((s) => s.visible);
+  const diagTab = useTutorialStore((s) => s.diagTab);
+  const setDiagTab = useTutorialStore((s) => s.setDiagTab);
+  const markMvPoseTested = useTutorialStore((s) => s.markMvPoseTested);
+  const markMvExportOpened = useTutorialStore((s) => s.markMvExportOpened);
+  const markPtMirrorSent = useTutorialStore((s) => s.markPtMirrorSent);
+  const { activeTarget } = useTutorialGuidance();
+
   const profSelId = useId();
   const moveSelId = useId();
   const tabBase = useId();
 
+  // Keep isolated demo robot hidden from regular Robot Profiles whenever tutorial is not active
+  const visibleProfiles = tutorialVisible
+    ? profiles
+    : profiles.filter((p) => p.id !== DEMO_PROFILE_ID);
+
   const profile = profiles.find((p) => p.id === profileId);
+
+  useEffect(() => {
+    if (leftPanel === 'movements' && profile?.name && projectName === 'First Project') {
+      setProjectName(profile.name);
+    }
+  }, [leftPanel, profile?.name, projectName, setProjectName]);
   const joints = snapshot?.joints ?? [];
   const basePos = snapshot?.base_pos_m ?? [0, 0, 0];
   const baseQuat = snapshot?.base_quat_wxyz ?? [1, 0, 0, 0];
   const tilt = snapshot?.tilt_rad ?? 0;
   const hasCustomMovements = movements.some((m) => m.origin === 'custom');
   const movementHeading =
-    profileId === 'custom_assembly'
-      ? `Custom movements (${movements.length})`
-      : hasCustomMovements
-        ? `Movements (${movements.length})`
-        : `Pi0 built-in movements (${movements.length})`;
+    profileId === DEMO_PROFILE_ID
+      ? `Demo movements (${movements.length})`
+      : profileId === 'custom_assembly'
+        ? `Custom movements (${movements.length})`
+        : hasCustomMovements
+          ? `Movements (${movements.length})`
+          : `Pi0 built-in movements (${movements.length})`;
 
   const onSlider = (gpio: number, deg: number) => {
     const next = { ...previewTargets, [String(gpio)]: deg };
     void preview(next);
     void sendMirror({ [String(gpio)]: deg });
+    markMvPoseTested();
+    if (bleMirror) markPtMirrorSent();
   };
 
   const openEditor = async () => {
@@ -60,14 +89,14 @@ export function MovementsPanel() {
         </label>
         <select
           id={profSelId}
-          className="nml-select"
+          className={`nml-select${activeTarget === 'mv-profile' ? ' is-tutorial-target' : ''}`}
           value={profileId}
           onChange={(e) => void selectProfile(e.target.value)}
         >
-          {profiles.length === 0 ? (
+          {visibleProfiles.length === 0 ? (
             <option value={profileId}>{profileId}</option>
           ) : (
-            profiles.map((p) => (
+            visibleProfiles.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -95,7 +124,7 @@ export function MovementsPanel() {
         </label>
         <select
           id={moveSelId}
-          className="nml-select"
+          className={`nml-select${activeTarget === 'mv-movement-select' ? ' is-tutorial-target' : ''}`}
           value={movementId ?? ''}
           onChange={(e) => selectMovement(e.target.value || null)}
         >
@@ -116,15 +145,23 @@ export function MovementsPanel() {
       </button>
 
       <div className="panel__row">
-        <button type="button" className="nml-btn nml-btn--gray nml-btn--sm" style={{ flex: 1 }} onClick={() => void openEditor()}>
+        <button
+          type="button"
+          className={`nml-btn nml-btn--gray nml-btn--sm${activeTarget === 'mv-edit-keyframes' ? ' is-tutorial-target' : ''}`}
+          style={{ flex: 1 }}
+          onClick={() => void openEditor()}
+        >
           Edit Keyframes
         </button>
         <button
           type="button"
-          className="nml-btn nml-btn--gray nml-btn--sm"
+          className={`nml-btn nml-btn--gray nml-btn--sm${activeTarget === 'mv-export-pi0' ? ' is-tutorial-target' : ''}`}
           style={{ flex: 1 }}
           disabled={!movementId}
-          onClick={() => openModal({ type: 'exportPi0' })}
+          onClick={() => {
+            markMvExportOpened();
+            openModal({ type: 'exportPi0' });
+          }}
         >
           Export Pi0
         </button>
@@ -136,16 +173,18 @@ export function MovementsPanel() {
           Joint targets and observed pose
         </p>
 
-        <FolderTabs
-          idBase={tabBase}
-          label="Diagnostics views"
-          value={diagTab}
-          onChange={setDiagTab}
-          tabs={[
-            { id: 'pose', label: 'Pose' },
-            { id: 'result', label: 'Result' },
-          ]}
-        />
+        <div className={activeTarget === 'mv-diag-pose' || activeTarget === 'mv-diag-result' ? 'is-tutorial-target' : undefined}>
+          <FolderTabs
+            idBase={tabBase}
+            label="Diagnostics views"
+            value={diagTab}
+            onChange={setDiagTab}
+            tabs={[
+              { id: 'pose', label: 'Pose' },
+              { id: 'result', label: 'Result' },
+            ]}
+          />
+        </div>
 
         {diagTab === 'result' ? (
           <div

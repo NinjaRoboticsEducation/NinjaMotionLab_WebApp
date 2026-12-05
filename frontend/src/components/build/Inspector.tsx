@@ -1,4 +1,5 @@
 import type { Part, Vec3 } from '../../api/types';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { headerFor, isServo } from '../../lib/assembly';
 import { eulerDegToQuat, kgToG, gToKg, mToMm, mmToM, quatToEulerDeg, rgbaToHex, hexToRgba, round, sizeToMm, sizeFromMm } from '../../lib/units';
 import { useAssemblyStore, type PartPatch } from '../../store/assemblyStore';
@@ -54,6 +55,7 @@ function VecRow({ label, unit, v, onCommit }: { label: string; unit: string; v: 
 export function Inspector({ part }: { part: Part }) {
   const updatePart = useAssemblyStore((s) => s.updatePart);
   const toast = useUiStore((s) => s.toast);
+  const { activeTarget, guidance } = useTutorialGuidance();
   const patch = (p: PartPatch) => {
     try {
       updatePart(part.id, p);
@@ -63,9 +65,13 @@ export function Inspector({ part }: { part: Part }) {
   };
   const posMm = part.pos_m.map((m) => round(mToMm(m), 2)) as Vec3;
   const rotDeg = quatToEulerDeg(part.quat_wxyz);
+  const targetPose = guidance.inspector?.partId === part.id ? guidance.inspector : null;
 
   return (
-    <section className="inspector" aria-label={`Inspector: ${part.id}`}>
+    <section
+      className={`inspector${activeTarget === 'inspector' ? ' is-tutorial-target' : ''}`}
+      aria-label={`Inspector: ${part.id}`}
+    >
       <div className="inspector__head">
         <strong>{part.id}</strong>
         <span className="nml-badge" data-tone="info">
@@ -74,6 +80,28 @@ export function Inspector({ part }: { part: Part }) {
             : part.kind}
         </span>
       </div>
+      {targetPose && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>{targetPose.label}</strong>
+            <span>
+              Pos ({targetPose.posMm.join(', ')}) mm · Rot ({targetPose.rotDeg.join('°, ')}°)
+            </span>
+          </div>
+          <button
+            type="button"
+            className="nml-btn nml-btn--sm"
+            onClick={() =>
+              patch({
+                pos_m: targetPose.posMm.map(mmToM) as Vec3,
+                quat_wxyz: eulerDegToQuat(targetPose.rotDeg),
+              })
+            }
+          >
+            Apply
+          </button>
+        </div>
+      )}
       <VecRow label="Position" unit="mm" v={posMm} onCommit={(v) => patch({ pos_m: v.map(mmToM) as Vec3 })} />
       <VecRow label="Rotation" unit="deg" v={rotDeg} onCommit={(v) => patch({ quat_wxyz: eulerDegToQuat(v) })} />
       {!isServo(part) && (

@@ -74,7 +74,8 @@ export const api = {
   preset: (profileId: string) => get<PresetDetail>(`/api/presets/${q(profileId)}`),
 
   validate: (assembly: RobotAssembly) => post<ValidateResponse>('/api/builder/validate', assembly),
-  compile: (assembly: RobotAssembly) => post<CompileResponse>('/api/builder/compile', assembly),
+  compile: (assembly: RobotAssembly, target?: 'demo') =>
+    post<CompileResponse>(target === 'demo' ? '/api/builder/compile?target=demo' : '/api/builder/compile', assembly),
 
   movements: (profileId: string) =>
     get<{ movements: MovementRef[] }>(`/api/movements?profile_id=${q(profileId)}`),
@@ -127,7 +128,8 @@ export const api = {
   },
 
   bleStatus: () => get<BleStatus>('/api/ble/status'),
-  bleScan: () => post<{ devices: BleDevice[] } | BleDevice[]>('/api/ble/scan'),
+  bleScan: (demoMode?: boolean) =>
+    post<{ devices: BleDevice[] } | BleDevice[]>('/api/ble/scan', demoMode ? { demo_mode: true } : undefined),
   bleConnect: (deviceId: string) => post<BleStatus>('/api/ble/connect', { device_id: deviceId }),
   bleDisconnect: () => post<BleStatus>('/api/ble/disconnect'),
   bleRun: (profileId: string, movementId: string) =>

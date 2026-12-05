@@ -4,6 +4,7 @@ import { selectCanRedo, selectCanUndo, useAssemblyStore } from '../../store/asse
 import { useBleStore } from '../../store/bleStore';
 import { useLabStore } from '../../store/labStore';
 import { useUiStore, type ConnectionState } from '../../store/uiStore';
+import { TutorialMenu } from '../tutorial/TutorialMenu';
 
 export function Header() {
   const projectName = useUiStore((s) => s.projectName);
@@ -12,7 +13,6 @@ export function Header() {
   const openModal = useUiStore((s) => s.openModal);
   const toast = useUiStore((s) => s.toast);
 
-  const profiles = useLabStore((s) => s.profiles);
   const profileId = useLabStore((s) => s.profileId);
   const movements = useLabStore((s) => s.movements);
   const selectProfile = useLabStore((s) => s.selectProfile);
@@ -28,8 +28,6 @@ export function Header() {
 
   const bleStatus = useBleStore((s) => s.status);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const profile = profiles.find((p) => p.id === profileId);
 
   const isLinkLost = bleStatus?.execution_status === 'unknown_link_lost';
   let connState: ConnectionState = 'offline';
@@ -84,7 +82,7 @@ export function Header() {
       if (res.status) {
         setSnapshot(res.status);
       }
-      await selectProfile('custom_assembly');
+      await selectProfile('custom_assembly', undefined, { syncProjectName: false });
       toast(`Imported project “${res.project_name}”.`, 'success');
     } catch (err) {
       toast(errorMessage(err), 'error');
@@ -96,7 +94,6 @@ export function Header() {
       <div className="header__brand">
         <img className="header__logo" src="/icons/MotionLabLogo.png" alt="Ninja Motion Lab" width={30} height={30} />
         <span className="header__title">Ninja Motion Lab</span>
-        {profile && <span className="header__profile">{profile.name}</span>}
       </div>
 
       <nav className="header__tools" aria-label="Project actions">
@@ -115,6 +112,7 @@ export function Header() {
         <button type="button" className="nml-btn nml-btn--ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl/Cmd+Shift+Z)">
           Redo
         </button>
+        <TutorialMenu />
         <input ref={fileRef} type="file" accept=".zip,.nml.zip" hidden onChange={(e) => void onImportZip(e)} />
       </nav>
 

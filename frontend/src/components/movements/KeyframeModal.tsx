@@ -1,6 +1,8 @@
 import { useId, useMemo, useState } from 'react';
 import type { Movement, MovementStep, Speed, VelocitySegment } from '../../api/types';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { DEFAULT_CAL_360 } from '../../lib/assembly';
+import { DEMO_PROFILE_ID } from '../../lib/spiderTutorial';
 import { stepDurationMs } from '../../lib/units';
 import { useAssemblyStore } from '../../store/assemblyStore';
 import { useLabStore } from '../../store/labStore';
@@ -14,13 +16,18 @@ export function KeyframeModal({ onClose }: { onClose: () => void }) {
   const saveMovement = useLabStore((s) => s.saveMovement);
   const preview = useLabStore((s) => s.preview);
   const builderAssembly = useAssemblyStore((s) => s.assembly);
+  const { active: tutorialActive, guidance } = useTutorialGuidance();
+  const keyframePreset = tutorialActive ? guidance.keyframe : undefined;
 
   const profile = profiles.find((p) => p.id === profileId);
   const joints = useMemo(() => profile?.joints ?? [], [profile]);
   const posJoints = useMemo(() => joints.filter((j) => j.control_mode !== 'velocity'), [joints]);
   const velJoints = useMemo(() => joints.filter((j) => j.control_mode === 'velocity'), [joints]);
 
-  const activeAssembly = profileId === 'custom_assembly' ? builderAssembly : (presetAssembly ?? builderAssembly);
+  const activeAssembly =
+    profileId === 'custom_assembly' || profileId === DEMO_PROFILE_ID
+      ? builderAssembly
+      : (presetAssembly ?? builderAssembly);
   const maxRadSByPin = useMemo(() => {
     const map: Record<string, number> = {};
     for (const s of activeAssembly.servos) {
@@ -168,8 +175,36 @@ export function KeyframeModal({ onClose }: { onClose: () => void }) {
     if (!saved) return false;
   };
 
+  const fillTutorialWave = () => {
+    if (!keyframePreset) return;
+    setId(keyframePreset.id);
+    setLabel(keyframePreset.label);
+    const filled = keyframePreset.steps.map((s) => ({
+      moves: { ...zeroPose, ...s.moves },
+      speed: s.speed,
+      per_servo_speeds: { ...s.per_servo_speeds },
+    }));
+    setSteps(filled);
+    setScrubIdx(0);
+    setError(null);
+    if (filled[0]) void preview(filled[0].moves);
+  };
+
   return (
     <Modal open title="Movement Keyframe Editor" onClose={onClose} onSubmit={submit} okLabel="Save Movement" size="xwide">
+      {keyframePreset && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>Movements Demo · {keyframePreset.label}</strong>
+            <span>
+              ID: {keyframePreset.id} · {keyframePreset.steps.length} keyframes (Lift FL Foot + Wave + Neutral)
+            </span>
+          </div>
+          <button type="button" className="nml-btn nml-btn--sm" onClick={fillTutorialWave}>
+            Fill 4-Step Wave
+          </button>
+        </div>
+      )}
       <div className="cal-grid" style={{ gridTemplateColumns: '1fr 1fr auto' }}>
         <label htmlFor={idInput}>
           Movement ID

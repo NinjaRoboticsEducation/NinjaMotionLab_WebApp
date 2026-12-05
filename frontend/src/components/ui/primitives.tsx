@@ -10,6 +10,7 @@ export function IconTile({
   pressed,
   disabled,
   shortcut,
+  highlight,
 }: {
   icon: string;
   label: string;
@@ -17,11 +18,12 @@ export function IconTile({
   pressed?: boolean;
   disabled?: boolean;
   shortcut?: string;
+  highlight?: boolean;
 }) {
   return (
     <button
       type="button"
-      className="nml-tile"
+      className={`nml-tile${highlight ? ' is-tutorial-target' : ''}`}
       onClick={onClick}
       aria-pressed={pressed}
       disabled={disabled}
@@ -41,19 +43,21 @@ export function EdgeTab({
   controls,
   onClick,
   side,
+  highlight,
 }: {
   label: string;
   expanded: boolean;
   controls: string;
   onClick: () => void;
   side: 'left' | 'right';
+  highlight?: boolean;
 }) {
   // Arrow points the way the drawer will move: left-drawer open → ◀ (collapse), closed → ▶.
   const pointsLeft = side === 'left' ? expanded : !expanded;
   return (
     <button
       type="button"
-      className="edge-tab"
+      className={`edge-tab${highlight ? ' is-tutorial-target' : ''}`}
       aria-expanded={expanded}
       aria-controls={controls}
       onClick={onClick}

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useBleStore } from '../../store/bleStore';
 import { useLabStore } from '../../store/labStore';
+import { useTutorialStore } from '../../store/tutorialStore';
 import { Modal } from '../ui/Modal';
 
 export function ConfirmRunModal({ onClose }: { onClose: () => void }) {
@@ -8,6 +9,8 @@ export function ConfirmRunModal({ onClose }: { onClose: () => void }) {
   const movementId = useLabStore((s) => s.movementId);
   const bleStatus = useBleStore((s) => s.status);
   const run = useBleStore((s) => s.run);
+  const tutorialActive = useTutorialStore((s) => s.visible && s.track === 'physical_test');
+  const markPtRunDone = useTutorialStore((s) => s.markPtRunDone);
   const [confirmed, setConfirmed] = useState(false);
 
   const isMock = bleStatus?.mode === 'mock';
@@ -15,6 +18,7 @@ export function ConfirmRunModal({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     if (!confirmed || !movementId) return false;
     await run(profileId, movementId);
+    markPtRunDone();
   };
 
   return (
@@ -26,6 +30,14 @@ export function ConfirmRunModal({ onClose }: { onClose: () => void }) {
       okLabel={isMock ? 'Run mock test' : 'Run on Robot'}
       okDisabled={!confirmed || !movementId}
     >
+      {tutorialActive && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>Physical Test Demo · Safety Gate</strong>
+            <span>Check the safety confirmation below to run {movementId} in lockstep on Ninja Spider.</span>
+          </div>
+        </div>
+      )}
       <p>
         Ready to run <strong>{movementId}</strong> on{' '}
         <strong>{bleStatus?.device_name ?? 'connected device'}</strong>.
@@ -46,6 +58,8 @@ export function SaveActionModal({ onClose }: { onClose: () => void }) {
   const profileId = useLabStore((s) => s.profileId);
   const movementId = useLabStore((s) => s.movementId);
   const saveAction = useBleStore((s) => s.saveAction);
+  const tutorialActive = useTutorialStore((s) => s.visible && s.track === 'physical_test');
+  const markPtSavedAction = useTutorialStore((s) => s.markPtSavedAction);
 
   const [actionName, setActionName] = useState(movementId ?? '');
   const [overwrite, setOverwrite] = useState(false);
@@ -64,10 +78,30 @@ export function SaveActionModal({ onClose }: { onClose: () => void }) {
     }
     const ok = await saveAction({ action_name: clean, profile_id: profileId, movement_id: movementId, overwrite });
     if (!ok) return false;
+    markPtSavedAction();
   };
 
   return (
     <Modal open title="Save to NinjaAgent" onClose={onClose} onSubmit={submit} okLabel="Teach Action">
+      {tutorialActive && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>Physical Test Demo · Teach NinjaAgent</strong>
+            <span>Suggested action name: spider_wave</span>
+          </div>
+          <button
+            type="button"
+            className="nml-btn nml-btn--sm"
+            onClick={() => {
+              setActionName('spider_wave');
+              setOverwrite(true);
+              setError(null);
+            }}
+          >
+            Fill Name
+          </button>
+        </div>
+      )}
       <p className="nml-modal__hint">
         Uploads movement <strong>{movementId}</strong> via BLE <code>save_action</code> so NinjaAgent can perform it by name.
       </p>

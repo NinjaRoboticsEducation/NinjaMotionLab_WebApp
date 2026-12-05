@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PrimitiveKind } from '../../api/types';
+import { useTutorialGuidance } from '../../hooks/useActiveTutorialTarget';
 import { DEFAULT_SIZES_MM } from '../../lib/assembly';
 import { gToKg, hexToRgba, sizeFromMm } from '../../lib/units';
 import { useAssemblyStore } from '../../store/assemblyStore';
@@ -13,6 +14,9 @@ const DEFAULT_COLOR = '#8c949e';
 
 export function PrimitiveModal({ kind, onClose }: { kind: PrimitiveKind; onClose: () => void }) {
   const addPrimitive = useAssemblyStore((s) => s.addPrimitive);
+  const { guidance } = useTutorialGuidance();
+  const guide = guidance.primitive?.kind === kind ? guidance.primitive : null;
+
   const [name, setName] = useState('');
   const [dims, setDims] = useState<Record<string, string>>(() =>
     Object.fromEntries(Object.entries(DEFAULT_SIZES_MM[kind]).map(([k, v]) => [k, String(v)])),
@@ -20,6 +24,14 @@ export function PrimitiveModal({ kind, onClose }: { kind: PrimitiveKind; onClose
   const [weight, setWeight] = useState(String(DEFAULT_WEIGHT_G[kind]));
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [touched, setTouched] = useState(false);
+
+  const fillTutorialSpecs = () => {
+    if (!guide) return;
+    setName(guide.name);
+    setDims(Object.fromEntries(Object.entries(guide.dims).map(([k, v]) => [k, String(v)])));
+    setWeight(String(guide.weightG));
+    setColor(guide.colorHex);
+  };
 
   const dimErr = (v: string) => {
     const n = Number(v);
@@ -51,6 +63,19 @@ export function PrimitiveModal({ kind, onClose }: { kind: PrimitiveKind; onClose
 
   return (
     <Modal open title={TITLES[kind]} onClose={onClose} onSubmit={submit}>
+      {guide && (
+        <div className="tutorial-helper">
+          <div className="tutorial-helper__text">
+            <strong>Tutorial: {guide.label}</strong>
+            <span>
+              {guide.name} · {Object.entries(guide.dims).map(([k, v]) => `${k} ${v}mm`).join(' · ')} · {guide.weightG}g
+            </span>
+          </div>
+          <button type="button" className="nml-btn nml-btn--sm" onClick={fillTutorialSpecs}>
+            Fill Specs
+          </button>
+        </div>
+      )}
       <UnitField label="Name" value={name} placeholder={kind} onChange={(e) => setName(e.target.value)} autoFocus />
       {Object.keys(dims).map((k) => (
         <UnitField

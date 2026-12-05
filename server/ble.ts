@@ -3,6 +3,8 @@ import type { BleDevice, BleStatus, PinCheck, RobotAssembly, StagedBleItem } fro
 
 const MOCK_DEVICE_ID = 'mock-pi0';
 const MOCK_DEVICE_NAME = 'Mock NinjaRobotPi0 (Offline Rehearsal)';
+export const DEMO_SPIDER_DEVICE_ID = 'demo-ninja-spider';
+export const DEMO_SPIDER_DEVICE_NAME = 'Ninja Spider';
 const MOCK_PINS = new Set([20, 21, 22, 23, 24, 25, 26, 27]);
 
 export class MockBleManager {
@@ -34,9 +36,8 @@ export class MockBleManager {
     };
   }
 
-  scan(): BleDevice[] {
-    this.appendLog('Scanned BLE · Found Mock NinjaRobotPi0 rehearsal adapter');
-    return [
+  scan(demoMode = false): BleDevice[] {
+    const devices: BleDevice[] = [
       {
         id: MOCK_DEVICE_ID,
         name: MOCK_DEVICE_NAME,
@@ -44,43 +45,71 @@ export class MockBleManager {
         rssi: -42,
       },
     ];
+    if (demoMode) {
+      devices.push({
+        id: DEMO_SPIDER_DEVICE_ID,
+        name: DEMO_SPIDER_DEVICE_NAME,
+        address: 'B8:27:EB:4A:9C:12',
+        is_mock: false,
+        rssi: -38,
+      });
+      this.appendLog('Scanned BLE (Demo) · Discovered "Ninja Spider" (B8:27:EB:4A:9C:12, RSSI −38 dBm)');
+    } else {
+      this.appendLog('Scanned BLE · Found Mock NinjaRobotPi0 rehearsal adapter');
+    }
+    return devices;
   }
 
   connect(deviceId: string, requiredPins: Set<number>): BleStatus {
-    if (deviceId !== MOCK_DEVICE_ID) {
+    const isDemoSpider = deviceId === DEMO_SPIDER_DEVICE_ID;
+    if (deviceId !== MOCK_DEVICE_ID && !isDemoSpider) {
       throw new Error(
         `Device '${deviceId}' unavailable in browser/cloud runtime. Select '${MOCK_DEVICE_ID}' for rehearsal.`,
       );
     }
     const missing = [...requiredPins].filter((p) => !MOCK_PINS.has(p)).sort((a, b) => a - b);
-    this.mode = 'mock';
+    this.mode = isDemoSpider ? 'ble' : 'mock';
     this.connected = true;
-    this.deviceId = MOCK_DEVICE_ID;
-    this.deviceName = MOCK_DEVICE_NAME;
-    this.robotInfo = {
-      name: 'Mock NinjaRobotPi0',
-      firmware: 'rehearsal-1.0',
-      servos: [...MOCK_PINS],
-    };
+    this.deviceId = deviceId;
+    this.deviceName = isDemoSpider ? DEMO_SPIDER_DEVICE_NAME : MOCK_DEVICE_NAME;
+    this.robotInfo = isDemoSpider
+      ? {
+          name: DEMO_SPIDER_DEVICE_NAME,
+          model: 'Pi0 Spider Custom (8-Servo)',
+          firmware: 'pi0-ble-2.1-demo',
+          servos: [...MOCK_PINS],
+          simulated_demo: true,
+        }
+      : {
+          name: 'Mock NinjaRobotPi0',
+          firmware: 'rehearsal-1.0',
+          servos: [...MOCK_PINS],
+        };
     this.pinCheck = { compatible: missing.length === 0, missing_pins: missing, collisions: [] };
     this.executionStatus = 'ready';
-    this.appendLog(`Connected to ${MOCK_DEVICE_NAME}`);
+    this.appendLog(
+      isDemoSpider
+        ? `Connected to ${DEMO_SPIDER_DEVICE_NAME} (BLE · 8 servos GPIO 20–27 verified)`
+        : `Connected to ${MOCK_DEVICE_NAME}`,
+    );
     return this.statusDict();
   }
 
   disconnect(): BleStatus {
+    const prevName = this.deviceName;
+    this.mode = 'mock';
     this.connected = false;
     this.deviceId = null;
     this.deviceName = null;
     this.robotInfo = null;
     this.executionStatus = 'idle';
-    this.appendLog('Disconnected from BLE device');
+    this.appendLog(prevName ? `Disconnected from ${prevName}` : 'Disconnected from BLE device');
     return this.statusDict();
   }
 
   mirrorPose(movesDeg: Record<number, number>, assembly: RobotAssembly): BleStatus {
     if (!this.connected) {
-      throw new Error('Not connected to a robot. Connect Mock NinjaRobotPi0 first.');
+      throw new Error('Not connected to a robot. Connect a device first.');
     }
     const servoByPin = new Map(assembly.servos.map((s) => [s.gpio_pin, s]));
     for (const [pinStr, deg] of Object.entries(movesDeg)) {
@@ -94,7 +123,8 @@ export class MockBleManager {
       }
     }
     this.executionStatus = 'mirroring';
-    this.appendLog(`Mirrored ${Object.keys(movesDeg).length} servo target(s) to mock-pi0`);
+    const target = this.deviceId === DEMO_SPIDER_DEVICE_ID ? DEMO_SPIDER_DEVICE_NAME : 'mock-pi0';
+    this.appendLog(`Mirrored ${Object.keys(movesDeg).length} servo target(s) to ${target}`);
     return this.statusDict();
   }
 
@@ -107,10 +137,15 @@ export class MockBleManager {
       throw new Error('Human confirmation (user_confirmed=true) is required before running.');
     }
     if (!this.connected) {
-      throw new Error('Not connected to a robot. Connect Mock NinjaRobotPi0 first.');
+      throw new Error('Not connected to a robot. Connect a device first.');
     }
     this.executionStatus = 'running';
-    this.appendLog(`Mock rehearsal lockstep run: '${opts.movementId}' (evidence unchanged)`);
+    const isDemoSpider = this.deviceId === DEMO_SPIDER_DEVICE_ID;
+    this.appendLog(
+      isDemoSpider
+        ? `Lockstep BLE sync running '${opts.movementId}' on ${DEMO_SPIDER_DEVICE_NAME}`
+        : `Mock rehearsal lockstep run: '${opts.movementId}' (evidence unchanged)`,
+    );
     await opts.startPlayback();
     this.executionStatus = 'completed';
     return { ...this.statusDict(), ok: true };
@@ -118,7 +153,8 @@ export class MockBleManager {
 
   stop(): BleStatus {
     this.executionStatus = 'stopped';
-    this.appendLog('E-STOP dispatched · All actuators halted');
+    const target = this.deviceName ?? 'actuators';
+    this.appendLog(`E-STOP dispatched to ${target} · All actuators halted`);
     return this.statusDict();
   }
 
@@ -127,10 +163,15 @@ export class MockBleManager {
       throw new Error('Human confirmation (user_confirmed=true) is required for save_action.');
     }
     if (!this.connected) {
-      throw new Error('Not connected to a robot. Connect Mock NinjaRobotPi0 first.');
+      throw new Error('Not connected to a robot. Connect a device first.');
     }
     this.executionStatus = 'saved';
-    this.appendLog(`Mock saved action '${actionName}' (rehearsal only; not deployed to hardware)`);
+    const isDemoSpider = this.deviceId === DEMO_SPIDER_DEVICE_ID;
+    this.appendLog(
+      isDemoSpider
+        ? `Uploaded action '${actionName}' to ${DEMO_SPIDER_DEVICE_NAME} NinjaAgent over BLE`
+        : `Mock saved action '${actionName}' (rehearsal only; not deployed to hardware)`,
+    );
     return { ...this.statusDict(), acknowledged: true };
   }
 
@@ -139,6 +180,14 @@ export class MockBleManager {
       throw new Error('Connect a BLE device before sending chat messages.');
     }
     this.appendLog(`Chat → "${text}"`);
+    const isDemoSpider = this.deviceId === DEMO_SPIDER_DEVICE_ID;
+    if (isDemoSpider) {
+      return {
+        ok: true,
+        reply: `Ninja Spider ready! Received "${text}" — 8 MG90S servos (GPIO 20–27) synchronized and standing by.`,
+        stock_pi0_note: 'Simulated Ninja Spider BLE session (Tutorial Demo environment).',
+      };
+    }
     return {
       ok: true,
       reply: `Mock Pi0 received: "${text}"`,

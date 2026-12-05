@@ -51,6 +51,7 @@ const APP_VERSION = '1.0.0';
 const ENGINE_VERSION = 'web-kinematics-1.0';
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
+const DEMO_PROFILE_ID = 'demo_pi0_spider';
 
 class WorkspaceState {
   projectName = 'First Project';
@@ -121,7 +122,9 @@ class WorkspaceState {
 
   listProfileSummaries(): ProfileSummary[] {
     const order = ['pi0_spider', 'pi0_humanoid'];
-    const extra = [...this.assemblies.keys()].filter((k) => !order.includes(k));
+    const extra = [...this.assemblies.keys()].filter(
+      (k) => !order.includes(k) && k !== DEMO_PROFILE_ID,
+    );
     return [...order, ...extra]
       .filter((k) => this.assemblies.has(k))
       .map((k) => this.getProfileSummary(k));
@@ -476,20 +479,21 @@ async function startServer() {
       res.status(422).json({ detail: report.errors.join('; ') });
       return;
     }
+    const targetId = String(req.query.target || '') === 'demo' ? DEMO_PROFILE_ID : 'custom_assembly';
     state.stopPlayback();
-    state.assemblies.set('custom_assembly', assembly);
-    state.rootHeights.delete('custom_assembly');
-    if (!state.movements.has('custom_assembly')) {
-      state.movements.set('custom_assembly', new Map());
+    state.assemblies.set(targetId, assembly);
+    state.rootHeights.delete(targetId);
+    if (!state.movements.has(targetId)) {
+      state.movements.set(targetId, new Map());
     }
-    state.loadActiveModel('custom_assembly', null);
-    state.appendLog(`Compiled custom assembly '${assembly.name}'`);
+    state.loadActiveModel(targetId, null);
+    state.appendLog(`Compiled ${targetId === DEMO_PROFILE_ID ? 'demo' : 'custom'} assembly '${assembly.name}'`);
     const snap = state.currentSnapshot();
     state.broadcast(snap);
     const xml = generateMjcfXml(assembly, state.runner.rootZ);
     res.json({
       ok: true,
-      profile: state.getProfileSummary('custom_assembly'),
+      profile: state.getProfileSummary(targetId),
       assembly,
       xml,
       nbody: 1 + assembly.primitives.length + assembly.servos.length * 2,
@@ -958,8 +962,9 @@ async function startServer() {
     res.json({ ok: true, item: updated });
   });
 
-  app.post('/api/ble/scan', (_req: Request, res: Response) => {
-    const devices = state.ble.scan();
+  app.post('/api/ble/scan', (req: Request, res: Response) => {
+    const demoMode = Boolean(req.body?.demo_mode);
+    const devices = state.ble.scan(demoMode);
     res.json({ devices, status: state.ble.statusDict() });
   });
 
